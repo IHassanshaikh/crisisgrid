@@ -8,7 +8,7 @@
     "api": {
       "root": "apps/api",
       "framework": "express",
-      "installCommand": "npm install --no-audit --no-fund",
+      "installCommand": "rm -rf node_modules && npm install --no-audit --no-fund && node scripts/check-deps.cjs",
       "bindings": [
         { "type": "service", "service": "agents", "format": "url", "env": "AGENTS_URL" }
       ]
