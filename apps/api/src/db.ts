@@ -150,15 +150,43 @@ function openTurso(): Db {
   return replica;
 }
 
-export const db: Db = usingTurso ? openTurso() : openLocal();
+/**
+ * The database opens on first use, not at import. If it cannot open (missing or wrong Turso
+ * settings, read-only disk), the server still starts: requests get a clear error and
+ * /api/health reports the reason, instead of the whole serverless function crashing.
+ */
+let opened: Db | null = null;
+let openError: Error | null = null;
+export function getDb(): Db {
+  if (opened) return opened;
+  if (openError) throw openError;
+  try {
+    opened = usingTurso ? openTurso() : openLocal();
+    return opened;
+  } catch (err) {
+    openError = err instanceof Error ? err : new Error(String(err));
+    console.error('[db] Could not open the database:', openError.message);
+    throw openError;
+  }
+}
+
+export const db: Db = {
+  prepare: (sql) => getDb().prepare(sql),
+  exec: (sql) => getDb().exec(sql),
+  close: () => {
+    if (opened) opened.close();
+    opened = null;
+  },
+};
 export const legacyBackupPath = () => movedLegacyTo;
 
 /** Turso only: pull writes made by other server instances, at most every 1.5 s. No-op locally. */
 export function syncIfStale(): void {
   if (!usingTurso || Date.now() - lastSync < SYNC_INTERVAL_MS) return;
   lastSync = Date.now();
+  if (!opened) return; // not open yet: the first query opens it, already in sync
   try {
-    (db as unknown as { __sync: () => unknown }).__sync();
+    (opened as unknown as { __sync: () => unknown }).__sync();
   } catch (err) {
     console.error('[db] Turso sync failed:', (err as Error).message);
   }

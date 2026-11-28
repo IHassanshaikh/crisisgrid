@@ -1,8 +1,11 @@
 import path from 'path';
 import dotenv from 'dotenv';
 
-/** Repository root (works from src/ under tsx and from dist/ after build). */
-export const ROOT_DIR = path.resolve(__dirname, '../../..');
+/**
+ * Repository root (works from src/ under tsx and from dist/ after build). On a serverless host
+ * the code may run as ESM without __dirname; there, settings come from the environment, not .env.
+ */
+export const ROOT_DIR = typeof __dirname !== 'undefined' ? path.resolve(__dirname, '../../..') : process.cwd();
 
 // Load the single .env at the repo root, whatever the current directory is.
 dotenv.config({ path: path.join(ROOT_DIR, '.env'), quiet: true } as dotenv.DotenvConfigOptions);

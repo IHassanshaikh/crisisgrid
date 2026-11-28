@@ -23,6 +23,7 @@ afterAll(async () => {
 describe('legacy database', () => {
   it('moves an old-format database to db/backups instead of deleting it, then seeds a fresh one', async () => {
     const mod = await import('../src/db');
+    mod.getDb(); // the database opens on first use
     moved = mod.legacyBackupPath();
     expect(moved).toBeTruthy();
     expect(fs.existsSync(moved!)).toBe(true);

@@ -53,10 +53,13 @@ app.use(authenticate);
 // /health for local use; /api/health is the same check reachable through the public /api/* route on Vercel.
 app.get(['/health', '/api/health'], async (_req, res) => {
   let dbOk = true;
+  let dbError: string | undefined;
   try {
     db.prepare('SELECT 1').get();
-  } catch {
+  } catch (err) {
     dbOk = false;
+    // The reason (e.g. "TURSO_AUTH_TOKEN is invalid") helps whoever deploys; it never contains secrets.
+    dbError = (err as Error).message.slice(0, 300);
   }
   let agents: unknown = { status: 'unreachable' };
   try {
@@ -68,7 +71,7 @@ app.get(['/health', '/api/health'], async (_req, res) => {
   }
   res
     .status(dbOk ? 200 : 503)
-    .json({ status: dbOk ? 'ok' : 'error', db: dbOk ? 'connected' : 'disconnected', storage: dbMode, agents });
+    .json({ status: dbOk ? 'ok' : 'error', db: dbOk ? 'connected' : 'disconnected', db_error: dbError, storage: dbMode, agents });
 });
 
 app.use('/api/auth', authRouter);
@@ -93,7 +96,8 @@ app.use(errorMiddleware);
 // Vercel's Express runtime imports the app; locally `pnpm dev:api` runs this file and listens.
 export default app;
 
-if (require.main === module) {
+// `require`/`module` exist only when run as CommonJS (local dev); a serverless runtime may load this as ESM.
+if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {
   app.listen(config.port, config.host, () => {
     console.log(`CrisisGrid API on http://${config.host}:${config.port}`);
     console.log(`Allowed web origins: ${config.webOrigins.join(', ')}`);
