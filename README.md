@@ -202,6 +202,8 @@ Serverless functions have no lasting disk, so data lives in **[Turso](https://tu
 3. In Vercel → **Settings → Environment Variables**, add `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GEMINI_API_KEY`, `AQI_TOKEN` and `LLM_PROVIDER=gemini`. Do not set `AGENTS_URL`: Vercel injects it.
 4. Push to GitHub; Vercel builds and deploys. `GET /api/health` reports `"storage": "turso"`.
 
+The `api` service installs its packages with npm inside `apps/api` (`installCommand` in `vercel.json`): with the pnpm workspace layout its packages would be links into the repo root, which Vercel does not ship with the service ("Cannot find module 'express'").
+
 On Vercel the API reads through a synced local replica of Turso (fast reads, writes go straight to Turso), the agents read Turso over HTTPS, and pages poll for updates every 5 seconds instead of using the live event stream. If the Turso variables are missing, the API still starts but reports `"storage": "temporary"` and data does not persist.
 
 After editing anything in `db/` or `config/hazards.json`, run `pnpm --filter api embed` and copy `config/hazards.json` to `services/agents/app/data/`; tests fail if the bundled copies drift.

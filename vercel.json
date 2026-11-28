@@ -8,6 +8,7 @@
     "api": {
       "root": "apps/api",
       "framework": "express",
+      "installCommand": "npm install --no-audit --no-fund",
       "bindings": [
         { "type": "service", "service": "agents", "format": "url", "env": "AGENTS_URL" }
       ]
