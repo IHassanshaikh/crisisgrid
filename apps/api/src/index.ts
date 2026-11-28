@@ -45,7 +45,8 @@ app.use((_req, res, next) => {
 app.use(express.json({ limit: '100kb' }));
 app.use(authenticate);
 
-app.get('/health', async (_req, res) => {
+// /health for local use; /api/health is the same check reachable through the public /api/* route on Vercel.
+app.get(['/health', '/api/health'], async (_req, res) => {
   let dbOk = true;
   try {
     db.prepare('SELECT 1').get();
@@ -80,6 +81,9 @@ app.use('/api/workspace', workspaceRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 app.use(errorMiddleware);
+
+// Vercel's Express runtime imports the app; locally `pnpm dev:api` runs this file and listens.
+export default app;
 
 if (require.main === module) {
   app.listen(config.port, config.host, () => {

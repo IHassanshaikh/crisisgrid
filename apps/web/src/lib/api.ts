@@ -107,6 +107,8 @@ export const api = {
 
   // Dashboard
   summary: () => request<WorkspaceSummary>('/api/workspace/summary'),
+  heartbeat: () =>
+    post<{ online: string[]; unread_messages: number; unread_notifications: number }>('/api/workspace/heartbeat'),
 
   // Tasks
   tasks: (f: { scope?: string; status?: string; priority?: string; q?: string; assignee?: string } = {}) =>

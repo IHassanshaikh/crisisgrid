@@ -22,12 +22,16 @@ function rootEnv(): Record<string, string> {
 }
 
 const env = rootEnv();
+// On Vercel the API is served from the same domain under /api, so the browser uses relative URLs ('').
 const apiUrl =
-  process.env.NEXT_PUBLIC_API_URL || env.NEXT_PUBLIC_API_URL || `http://127.0.0.1:${process.env.API_PORT || env.API_PORT || 4100}`;
+  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.VERCEL ? '' : env.NEXT_PUBLIC_API_URL || `http://127.0.0.1:${process.env.API_PORT || env.API_PORT || 4100}`);
 
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_API_URL: apiUrl,
+    // Serverless instances cannot share an in-memory event stream, so Vercel deployments poll instead.
+    NEXT_PUBLIC_REALTIME_MODE: process.env.NEXT_PUBLIC_REALTIME_MODE || (process.env.VERCEL ? 'poll' : 'sse'),
   },
   async headers() {
     return [

@@ -4,10 +4,10 @@
  * GET /api/events — the real-time stream (Server-Sent Events).
  */
 import { Router } from 'express';
-import { all, one } from '../db';
+import { all, one, run } from '../db';
 import { currentUser, MANAGER_ROLES, OVERSIGHT_ROLES, requireRole } from '../lib/auth';
 import { handler } from '../lib/http';
-import { addClient } from '../lib/realtime';
+import { addClient, onlineUserIds } from '../lib/realtime';
 
 export const workspaceRouter = Router();
 
@@ -75,6 +75,28 @@ workspaceRouter.get(
       unread_notifications: count('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', me.id),
       team_size: count('SELECT COUNT(*) AS n FROM users WHERE is_active = 1'),
       can_manage_tasks: MANAGER_ROLES.includes(me.role),
+    });
+  }),
+);
+
+/**
+ * POST /api/workspace/heartbeat — used instead of the event stream where it cannot work
+ * (serverless hosting). Marks the caller as seen and returns who was seen in the last 40 s,
+ * plus the unread counts for the nav badges.
+ */
+workspaceRouter.post(
+  '/heartbeat',
+  requireRole(),
+  handler((req, res) => {
+    const me = currentUser(req);
+    const now = new Date();
+    run('UPDATE users SET last_seen_at = ? WHERE id = ?', now.toISOString(), me.id);
+    const since = new Date(now.getTime() - 40_000).toISOString();
+    const recent = all<{ id: string }>('SELECT id FROM users WHERE is_active = 1 AND last_seen_at >= ?', since).map((r) => r.id);
+    res.json({
+      online: Array.from(new Set([...recent, ...onlineUserIds()])),
+      unread_messages: count('SELECT COUNT(*) AS n FROM messages WHERE recipient_id = ? AND read_at IS NULL', me.id),
+      unread_notifications: count('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', me.id),
     });
   }),
 );

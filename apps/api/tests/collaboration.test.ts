@@ -237,6 +237,16 @@ describe('chat', () => {
   });
 });
 
+describe('polling fallback (serverless hosting)', () => {
+  it('marks the caller online and returns unread counts', async () => {
+    const r = await request(app).post('/api/workspace/heartbeat').set(as('auditor'));
+    expect(r.status).toBe(200);
+    expect(r.body.online).toContain('u-auditor');
+    expect(typeof r.body.unread_messages).toBe('number');
+    expect((await request(app).post('/api/workspace/heartbeat')).status).toBe(401);
+  });
+});
+
 describe('AI email agent', () => {
   it('returns a live draft written for the signed-in sender', async () => {
     const res = await request(app)

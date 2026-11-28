@@ -159,6 +159,29 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     }
 
     loadCounts();
+    if (process.env.NEXT_PUBLIC_REALTIME_MODE === 'poll') {
+      // Polling mode (Vercel): every few seconds refresh counts and presence, and tell pages to reload.
+      const tick = async () => {
+        if (document.visibilityState !== 'visible') return;
+        try {
+          const r = await api.heartbeat();
+          setOnline(new Set(r.online));
+          setUnreadMessages(r.unread_messages);
+          setUnreadNotifications(r.unread_notifications);
+          setConnected(true);
+          emit('reconnected', {});
+        } catch (e) {
+          setConnected(false);
+          if ((e as { status?: number }).status === 401) handlers.current.signOut();
+        }
+      };
+      tick();
+      const timer = setInterval(tick, 5000);
+      return () => {
+        stopped = true;
+        clearInterval(timer);
+      };
+    }
     connect();
     return () => {
       stopped = true;
