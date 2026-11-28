@@ -3,3 +3,8 @@ packages:
 
 allowBuilds:
   esbuild: true
+
+# Security: Next.js pins postcss 8.4.31, which has known advisories (source-map file reads, XSS in
+# stringify). 8.5.x is a compatible drop-in.
+overrides:
+  postcss: ^8.5.23

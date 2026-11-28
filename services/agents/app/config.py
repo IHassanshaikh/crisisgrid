@@ -10,6 +10,15 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT_DIR / '.env')
 
 
+#: Marker db_path meaning "read from Turso over HTTP" (see tools/turso.py).
+TURSO_DB_PATH = 'turso://'
+
+
+def using_turso() -> bool:
+    """Same rule as the API: Turso on Vercel, or locally when DB_PROVIDER=turso."""
+    return bool(os.getenv('TURSO_DATABASE_URL')) and (os.getenv('VERCEL') == '1' or os.getenv('DB_PROVIDER') == 'turso')
+
+
 def resolve_db_path(raw: str | None) -> str:
     """Relative DB paths are resolved from the repository root, never the cwd."""
     path = Path(raw) if raw else ROOT_DIR / 'db' / 'crisisgrid.db'
@@ -33,7 +42,7 @@ class Settings:
 
 def get_settings() -> Settings:
     return Settings(
-        db_path=resolve_db_path(os.getenv('DB_PATH')),
+        db_path=TURSO_DB_PATH if using_turso() else resolve_db_path(os.getenv('DB_PATH')),
         llm_provider=os.getenv('LLM_PROVIDER', 'gemini').strip().lower(),
         gemini_api_key=os.getenv('GEMINI_API_KEY', '').strip(),
         gemini_model=os.getenv('GEMINI_MODEL', 'gemini-2.5-flash').strip(),

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import os
 from contextlib import contextmanager
 import sqlite3
 from datetime import datetime, timezone
@@ -9,6 +10,8 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from app import hazards
+from app.config import TURSO_DB_PATH
+from app.tools.turso import TursoConnection
 
 ACTIVE_MISSION_STATUSES = ('pending', 'accepted', 'en_route', 'arrived', 'flagged')
 
@@ -35,7 +38,17 @@ def hours_since(iso_ts: str | None) -> float | None:
 
 @contextmanager
 def connect(db_path: str) -> Iterator[sqlite3.Connection]:
-    """Read-only connection that is always closed. Writes go through the API."""
+    """Read-only connection that is always closed. Writes go through the API.
+
+    db_path is a SQLite file path, or TURSO_DB_PATH when the database is Turso (see config.py).
+    """
+    if db_path == TURSO_DB_PATH:
+        conn = TursoConnection(os.environ['TURSO_DATABASE_URL'], os.environ.get('TURSO_AUTH_TOKEN', ''))
+        try:
+            yield conn  # type: ignore[misc]
+        finally:
+            conn.close()
+        return
     try:
         conn = sqlite3.connect(Path(db_path).resolve().as_uri() + '?mode=ro', uri=True)
         conn.execute('SELECT 1 FROM sqlite_master LIMIT 1')

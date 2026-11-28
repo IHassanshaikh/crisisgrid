@@ -28,6 +28,8 @@ const apiUrl =
   (process.env.VERCEL ? '' : env.NEXT_PUBLIC_API_URL || `http://127.0.0.1:${process.env.API_PORT || env.API_PORT || 4100}`);
 
 const nextConfig: NextConfig = {
+  // Lets a production build be checked without touching the dev server's .next folder.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   env: {
     NEXT_PUBLIC_API_URL: apiUrl,
     // Serverless instances cannot share an in-memory event stream, so Vercel deployments poll instead.

@@ -16,3 +16,11 @@ db/backups/
 Claude outputs/
 .claude/settings.local.json
 *.log
+
+# Environment files with real secrets (import into Vercel by hand)
+vercel.env
+.env.*
+!.env.example
+.next-build/
+test-results/
+playwright-report/

@@ -132,7 +132,7 @@ export default function PeoplePage() {
         {!people && !error && <Spinner label="Loading people" />}
         {people && shown.length === 0 && <Empty>No one matches your search.</Empty>}
 
-        <ul className="cg-stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="cg-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((p) => {
             const isMe = p.id === user.id;
             const isOnline = online.has(p.id);

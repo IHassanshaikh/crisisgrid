@@ -9,12 +9,18 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:init": "tsx -e \"require('./src/db')\"",
-    "db:reset": "tsx src/scripts/resetDb.ts"
+    "db:reset": "tsx src/scripts/resetDb.ts",
+    "db:turso": "tsx src/scripts/tursoInit.ts",
+    "embed": "node scripts/embed-assets.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "libsql": "^0.5.29",
     "zod": "^3.23.8"
   },
   "devDependencies": {

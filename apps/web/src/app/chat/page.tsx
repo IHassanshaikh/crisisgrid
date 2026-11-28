@@ -111,7 +111,14 @@ export default function ChatPage() {
     if (!msg) return;
     const other = msg.sender_id === user?.id ? msg.recipient_id : msg.sender_id;
     if (other === partnerRef.current) {
-      setMessages((list) => (list && !list.some((m) => m.id === msg.id) ? [...list, msg] : list));
+      setMessages((list) => {
+        if (!list || list.some((m) => m.id === msg.id)) return list;
+        // My own message can arrive here before the send request returns: swap it for the
+        // "Sending…" copy instead of showing it twice.
+        const pendingIdx = msg.sender_id === user?.id ? list.findIndex((m) => m.pending && m.body === msg.body) : -1;
+        if (pendingIdx >= 0) return list.map((m, i) => (i === pendingIdx ? msg : m));
+        return [...list, msg];
+      });
       if (msg.sender_id !== user?.id && document.visibilityState === 'visible') markRead(other);
     }
     loadConvs();

@@ -1,48 +1,67 @@
-import type { DatabaseSync as DatabaseSyncType, SQLInputValue } from 'node:sqlite';
+/**
+ * Database access.
+ *
+ * Two backends behind one small synchronous interface:
+ * - Local (default): a SQLite file via node:sqlite (db/crisisgrid.db). Used for development and tests.
+ * - Turso (libSQL): used on Vercel, or locally with DB_PROVIDER=turso, when TURSO_DATABASE_URL is set.
+ *   Serverless functions have no persistent disk, so data lives in Turso. Migrations and seeding run
+ *   against Turso directly; queries go through an embedded replica in the temp directory (fast local
+ *   reads, writes forwarded to Turso with read-your-writes). syncIfStale() pulls other instances'
+ *   writes at the start of each request.
+ */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { config } from './config';
+import { MIGRATIONS, SEEDS } from './generated/assets';
 import { hashPassword } from './lib/passwords';
 import { backupDatabase } from './db-backup';
 
 export { backupDatabase };
 
-export type { SQLInputValue };
+export type SQLInputValue = null | number | bigint | string | Uint8Array;
 export type Row = Record<string, unknown>;
 
-const { DatabaseSync } = process.getBuiltinModule('node:sqlite') as typeof import('node:sqlite');
+interface Statement {
+  get(...params: SQLInputValue[]): unknown;
+  all(...params: SQLInputValue[]): unknown[];
+  run(...params: SQLInputValue[]): { changes: number | bigint; lastInsertRowid: number | bigint };
+}
+export interface Db {
+  prepare(sql: string): Statement;
+  exec(sql: string): void;
+  close(): void;
+}
 
-function isLegacySchema(dbPath: string): boolean {
+export const usingTurso =
+  Boolean(process.env.TURSO_DATABASE_URL) && (process.env.VERCEL === '1' || process.env.DB_PROVIDER === 'turso');
+
+function isLegacySchema(dbPath: string, open: (p: string) => Db): boolean {
   if (!fs.existsSync(dbPath)) return false;
-  const probe = new DatabaseSync(dbPath);
+  const probe = open(dbPath);
   try {
-    const tables = probe
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-      .all()
-      .map((r) => String((r as Row).name));
+    const tables = (probe.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Row[]).map((r) => String(r.name));
     return tables.includes('districts') && !tables.includes('schema_migrations');
   } finally {
     probe.close();
   }
 }
 
-function migrate(database: DatabaseSyncType): void {
+/** Apply pending migrations. Safe when two instances start at once: the check happens inside the lock. */
+function migrate(database: Db): void {
   database.exec(
     `CREATE TABLE IF NOT EXISTS schema_migrations (
        version TEXT PRIMARY KEY,
        applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))`,
   );
-  const applied = new Set(
-    database.prepare('SELECT version FROM schema_migrations').all().map((r) => String((r as Row).version)),
-  );
-  const files = fs.readdirSync(config.migrationsDir).filter((f) => f.endsWith('.sql')).sort();
-  for (const file of files) {
-    if (applied.has(file)) continue;
-    const sql = fs.readFileSync(path.join(config.migrationsDir, file), 'utf8');
-    database.exec('BEGIN');
+  for (const m of MIGRATIONS) {
+    database.exec('BEGIN IMMEDIATE');
     try {
-      database.exec(sql);
-      database.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(file);
+      const done = database.prepare('SELECT 1 FROM schema_migrations WHERE version = ?').get(m.name);
+      if (!done) {
+        database.exec(m.sql);
+        database.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(m.name);
+      }
       database.exec('COMMIT');
     } catch (err) {
       database.exec('ROLLBACK');
@@ -51,12 +70,10 @@ function migrate(database: DatabaseSyncType): void {
   }
 }
 
-function seedIfEmpty(database: DatabaseSyncType): void {
+function seedIfEmpty(database: Db): void {
   const row = database.prepare('SELECT COUNT(*) AS n FROM districts').get() as Row;
   if (Number(row.n) > 0) return;
-  for (const file of fs.readdirSync(config.seedsDir).filter((f) => f.endsWith('.sql')).sort()) {
-    database.exec(fs.readFileSync(path.join(config.seedsDir, file), 'utf8'));
-  }
+  for (const s of SEEDS) database.exec(s.sql);
 }
 
 export const DEMO_USERS = [
@@ -66,40 +83,86 @@ export const DEMO_USERS = [
   { id: 'u-auditor', username: 'auditor', display_name: 'Ravi Menon', role: 'auditor', team: 'Oversight' },
 ] as const;
 
-function ensureDemoUsers(database: DatabaseSyncType): void {
+function ensureDemoUsers(database: Db): void {
   const row = database.prepare('SELECT COUNT(*) AS n FROM users').get() as Row;
   if (Number(row.n) > 0) return;
   const insert = database.prepare(
-    'INSERT INTO users (id, username, display_name, role, team, password_hash) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT OR IGNORE INTO users (id, username, display_name, role, team, password_hash) VALUES (?, ?, ?, ?, ?, ?)',
   );
   const hash = hashPassword(config.demoPassword);
   for (const u of DEMO_USERS) insert.run(u.id, u.username, u.display_name, u.role, u.team, hash);
 }
 
-let movedLegacyTo: string | null = null;
+/** Create the schema, demo data and demo accounts if they are missing. */
+export function prepareSchema(database: Db): void {
+  migrate(database);
+  seedIfEmpty(database);
+  ensureDemoUsers(database);
+}
 
-function openDatabase(): DatabaseSyncType {
-  fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
-  if (isLegacySchema(config.dbPath)) {
+let movedLegacyTo: string | null = null;
+let lastSync = 0;
+const SYNC_INTERVAL_MS = 1500;
+
+/** Where data lives: 'turso', 'local' (SQLite file) or 'temporary' (serverless without Turso: lost on restart). */
+export const dbMode: 'turso' | 'local' | 'temporary' = usingTurso ? 'turso' : process.env.VERCEL === '1' ? 'temporary' : 'local';
+
+function openLocal(): Db {
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite') as typeof import('node:sqlite');
+  const open = (p: string) => new DatabaseSync(p) as unknown as Db;
+  // Serverless hosts only allow writing to the temp folder. Without Turso the app still starts,
+  // but data is lost when the instance restarts, so say so loudly.
+  const dbPath = dbMode === 'temporary' ? path.join(os.tmpdir(), 'crisisgrid.db') : config.dbPath;
+  if (dbMode === 'temporary') {
+    console.error('[db] TURSO_DATABASE_URL is not set: using a temporary database. Data will NOT persist. Add the Turso variables in Vercel.');
+  }
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  if (dbMode === 'local' && isLegacySchema(dbPath, open)) {
     try {
-      movedLegacyTo = backupDatabase(config.dbPath, 'legacy');
+      movedLegacyTo = backupDatabase(dbPath, 'legacy');
     } catch (err) {
       throw new Error(
-        `The old demo database at ${config.dbPath} needs replacing but is in use. Stop the agent service and any DB viewer, then start the API again. (${(err as Error).message})`,
+        `The old demo database at ${dbPath} needs replacing but is in use. Stop the agent service and any DB viewer, then start the API again. (${(err as Error).message})`,
       );
     }
     console.warn(`[db] Old-format demo database moved to ${movedLegacyTo}; creating a fresh one.`);
   }
-  const database = new DatabaseSync(config.dbPath);
+  const database = open(dbPath);
   database.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-  migrate(database);
-  seedIfEmpty(database);
-  ensureDemoUsers(database);
+  prepareSchema(database);
   return database;
 }
 
-export const db = openDatabase();
+function openTurso(): Db {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const Database = require('libsql') as new (path: string, opts?: Record<string, unknown>) => Db & { sync(): unknown };
+  const url = process.env.TURSO_DATABASE_URL!;
+  const authToken = process.env.TURSO_AUTH_TOKEN;
+  const remote = new Database(url, { authToken });
+  remote.exec('PRAGMA foreign_keys = ON');
+  prepareSchema(remote);
+  remote.close();
+  const replica = new Database(path.join(os.tmpdir(), 'crisisgrid-replica.db'), { syncUrl: url, authToken });
+  replica.sync();
+  lastSync = Date.now();
+  replica.exec('PRAGMA foreign_keys = ON');
+  (replica as unknown as { __sync: () => unknown }).__sync = () => replica.sync();
+  return replica;
+}
+
+export const db: Db = usingTurso ? openTurso() : openLocal();
 export const legacyBackupPath = () => movedLegacyTo;
+
+/** Turso only: pull writes made by other server instances, at most every 1.5 s. No-op locally. */
+export function syncIfStale(): void {
+  if (!usingTurso || Date.now() - lastSync < SYNC_INTERVAL_MS) return;
+  lastSync = Date.now();
+  try {
+    (db as unknown as { __sync: () => unknown }).__sync();
+  } catch (err) {
+    console.error('[db] Turso sync failed:', (err as Error).message);
+  }
+}
 
 /** Run fn inside a transaction. */
 export function tx<T>(fn: () => T): T {

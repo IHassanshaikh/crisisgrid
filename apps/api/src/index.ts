@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { config } from './config';
-import { db, legacyBackupPath } from './db';
+import { db, dbMode, legacyBackupPath, syncIfStale } from './db';
 import { authenticate } from './lib/auth';
 import { errorMiddleware } from './lib/http';
 import { auditRouter } from './routes/audit';
@@ -43,6 +43,11 @@ app.use((_req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '100kb' }));
+// Turso: see other instances' writes before reading (no-op with the local SQLite file).
+app.use((_req, _res, next) => {
+  syncIfStale();
+  next();
+});
 app.use(authenticate);
 
 // /health for local use; /api/health is the same check reachable through the public /api/* route on Vercel.
@@ -55,12 +60,15 @@ app.get(['/health', '/api/health'], async (_req, res) => {
   }
   let agents: unknown = { status: 'unreachable' };
   try {
-    const r = await fetch(`${config.agentsUrl}/health`, { signal: AbortSignal.timeout(1500) });
+    // A serverless Python service can take a few seconds to cold-start.
+    const r = await fetch(`${config.agentsUrl}/health`, { signal: AbortSignal.timeout(process.env.VERCEL ? 8000 : 1500) });
     agents = await r.json();
   } catch {
     /* agents offline */
   }
-  res.status(dbOk ? 200 : 503).json({ status: dbOk ? 'ok' : 'error', db: dbOk ? 'connected' : 'disconnected', agents });
+  res
+    .status(dbOk ? 200 : 503)
+    .json({ status: dbOk ? 'ok' : 'error', db: dbOk ? 'connected' : 'disconnected', storage: dbMode, agents });
 });
 
 app.use('/api/auth', authRouter);

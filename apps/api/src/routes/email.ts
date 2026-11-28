@@ -10,7 +10,7 @@ import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { all, one, run } from '../db';
-import { currentUser, requireRole } from '../lib/auth';
+import { checkLoginRate, currentUser, requireRole } from '../lib/auth';
 import { postToAgents } from '../lib/agentBridge';
 import { handler, HttpError, parse } from '../lib/http';
 import { recordAuditEvent } from '../middleware/audit';
@@ -52,6 +52,8 @@ emailRouter.post(
   handler(async (req, res) => {
     const me = currentUser(req);
     const body = parse(GenerateSchema, req.body);
+    // Each call spends AI quota: cap it per person (30 drafts per 15 minutes).
+    checkLoginRate(`email|${me.id}`, 30, 'You have generated a lot of drafts. Please wait a few minutes and try again.');
     const draft = await postToAgents<AgentDraft>('/email/draft', {
       ...body,
       sender_name: me.display_name,

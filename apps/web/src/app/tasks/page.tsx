@@ -245,7 +245,7 @@ function TasksView() {
         )}
 
         {tasks && tasks.length > 0 && (
-          <ul className="cg-stagger grid gap-3 lg:grid-cols-2">
+          <ul className="cg-stagger grid grid-cols-1 gap-3 lg:grid-cols-2">
             {tasks.map((t) => (
               <li key={t.id}>
                 <button
@@ -278,7 +278,7 @@ function TasksView() {
                         <span className="text-ink-3"> · set by {t.created_by === user.id ? 'you' : t.creator_name}</span>
                       </span>
                     </span>
-                    <ProgressBar value={t.progress} className="ml-auto w-32 shrink-0" />
+                    <ProgressBar value={t.progress} className="ml-auto w-24 shrink-0 sm:w-32" />
                   </span>
                 </button>
               </li>

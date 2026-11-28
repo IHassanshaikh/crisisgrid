@@ -144,7 +144,7 @@ pnpm dev:agents   # http://127.0.0.1:8000
 pnpm dev:web      # http://localhost:3005
 ```
 
-On macOS/Linux, change `dev:agents` / `test:agents` in `package.json` from `.venv/Scripts/...exe` to `.venv/bin/...`.
+`pnpm dev:agents` and `pnpm test:agents` find the Python environment on Windows, macOS and Linux.
 
 ### Configuration (`.env`)
 
@@ -156,6 +156,7 @@ On macOS/Linux, change `dev:agents` / `test:agents` in `package.json` from `.ven
 | `AQI_TOKEN` | Free token from [aqicn.org](https://aqicn.org/data-platform/token/) for live air quality |
 | `DEMO_PASSWORD` | Changes the demo accounts' password (set before `pnpm db:reset`) |
 | `AGENTS_SHARED_SECRET` | Optional: locks the agent service so only the API can call it |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Hosted database for Vercel (see [Deploy](#-deploy-to-vercel)). Used locally only with `DB_PROVIDER=turso` |
 
 Secrets stay on the server: the browser never sees the Gemini key or the AQI token.
 
@@ -178,6 +179,32 @@ Anyone can also **create an account** at `/signup`. New accounts start as **Team
 2. Click **Propose plan**, untick anything you do not want, then **Approve**.
 3. In another browser, sign in as **field**. Open a mission: **Accept → On my way → Arrived**, enter the check-in code shown to the coordinator, tap **Use my location** and send.
 4. As **founder**, open **People → Assign task** for a teammate, then watch it appear on their dashboard instantly. Try **Chat** and **AI Email** too.
+
+---
+
+## ☁️ Deploy to Vercel
+
+`vercel.json` deploys the repo as one Vercel project with three services on one domain:
+
+| Service | Folder | Public path |
+|---|---|---|
+| `web` (Next.js) | `apps/web` | `/` |
+| `api` (Express) | `apps/api` | `/api/*` |
+| `agents` (FastAPI) | `services/agents` | internal only; the API reaches it through the `AGENTS_URL` service binding |
+
+Serverless functions have no lasting disk, so data lives in **[Turso](https://turso.tech)** (hosted SQLite):
+
+1. Create a Turso database and an auth token.
+2. Put `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in your local `.env`, then load the schema and demo data once:
+   ```bash
+   pnpm --filter api db:turso
+   ```
+3. In Vercel → **Settings → Environment Variables**, add `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GEMINI_API_KEY`, `AQI_TOKEN` and `LLM_PROVIDER=gemini`. Do not set `AGENTS_URL`: Vercel injects it.
+4. Push to GitHub; Vercel builds and deploys. `GET /api/health` reports `"storage": "turso"`.
+
+On Vercel the API reads through a synced local replica of Turso (fast reads, writes go straight to Turso), the agents read Turso over HTTPS, and pages poll for updates every 5 seconds instead of using the live event stream. If the Turso variables are missing, the API still starts but reports `"storage": "temporary"` and data does not persist.
+
+After editing anything in `db/` or `config/hazards.json`, run `pnpm --filter api embed` and copy `config/hazards.json` to `services/agents/app/data/`; tests fail if the bundled copies drift.
 
 ---
 
@@ -268,13 +295,19 @@ Wherever a rule-based fallback is used, the screen says so ("Rules (AI not used)
 ## ✅ Tests
 
 ```bash
-pnpm test:api      # 50 tests: auth, sign-up, roles, approval gate, evidence rules, tasks, to-dos, chat,
-                   #           real-time stream, email agent, audit log, air quality
+pnpm test:api      # 52 tests: auth, sign-up, roles, approval gate, evidence rules, tasks, to-dos, chat,
+                   #           real-time stream, polling fallback, email agent, audit log, air quality, bundled assets
 pnpm test:web      # 45 tests: response steps, approval UI, offline queue, sign-in/up, to-do,
                    #           AI email states, footer links, air quality
-pnpm test:agents   # 25 tests: allocation limits, coverage, AI-output validation, SitRep, advisories,
-                   #           email agent (never falls back)
+pnpm test:agents   # 28 tests: allocation limits, coverage, AI-output validation, SitRep, advisories,
+                   #           email agent (never falls back), Turso reader
+pnpm test:e2e      # 27 browser tests (Playwright + your installed Chrome) against the running app:
+                   #           every page for every role on desktop and phone (no console errors, no
+                   #           sideways scrolling, role redirects), and full journeys: sign-up, tasks
+                   #           across two users, to-do, chat, profile, people, AI email, response workflow
 ```
+
+`pnpm test:e2e` needs the three services running and creates uniquely named test accounts (deactivated at the end), so run it against a local database, not production. `E2E_AI=1 pnpm test:e2e` also spends one real AI call.
 
 ## 🗄 Database
 
@@ -285,7 +318,9 @@ pnpm test:agents   # 25 tests: allocation limits, coverage, AI-output validation
 
 - **Not production software**: no single sign-on, email verification, password reset or HTTPS; tokens live in browser storage.
 - **No outgoing email**: the AI agent drafts; you send from your own mail app.
-- **Real-time runs in one API process**; several API servers would need a shared message bus.
+- **Real-time runs in one API process**; several API servers would need a shared message bus. On Vercel, pages poll every 5 seconds instead.
+- **Demo resources go stale after 24 hours** on a long-lived database, as the drill rules intend. Coordinators re-verify them under **Resources**.
+- **`zod` advisory (memory use on oversized input)** is fixed only in zod 4, a breaking upgrade. Exposure is limited because the API rejects request bodies over 100 KB.
 - **Check-in codes are typed in**; QR scanning is not built yet.
 - **Offline use is limited to the field app** (service worker in production builds).
 - **Advisory translations need a native speaker's check** before any real use.

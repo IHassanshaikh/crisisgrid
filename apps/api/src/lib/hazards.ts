@@ -1,6 +1,5 @@
-import fs from 'fs';
-import { config } from '../config';
 import type { Row } from '../db';
+import { HAZARDS_JSON } from '../generated/assets';
 
 export interface CategoryRule {
   label: string;
@@ -22,8 +21,8 @@ export interface Rules {
   evidence: { max_gps_offset_km: { activate: number; dispatch: number }; min_notes_chars: number };
 }
 
-/** Shared with the Python agents: config/hazards.json */
-export const rules: Rules = JSON.parse(fs.readFileSync(config.hazardsFile, 'utf8'));
+/** Shared with the Python agents: config/hazards.json (embedded at build time, see scripts/embed-assets.mjs). */
+export const rules: Rules = JSON.parse(HAZARDS_JSON);
 
 export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;

@@ -1,0 +1,156 @@
+{
+  "_comment": "Single source of truth for hazard and resource rules. Read by the API (apps/api/src/lib/hazards.ts) and the agents (services/agents/app/hazards.py).",
+  "staleness_hours": 24,
+  "categories": {
+    "hospital": {
+      "label": "Hospital",
+      "mobility": "fixed",
+      "service_radius_km": 25,
+      "unit": "beds"
+    },
+    "cooling_center": {
+      "label": "Cooling centre",
+      "mobility": "fixed",
+      "service_radius_km": 6,
+      "unit": "people"
+    },
+    "water_point": {
+      "label": "Water point",
+      "mobility": "fixed",
+      "service_radius_km": 6,
+      "unit": "litres/day"
+    },
+    "shelter": {
+      "label": "Relief shelter",
+      "mobility": "fixed",
+      "service_radius_km": 25,
+      "unit": "people"
+    },
+    "ambulance": {
+      "label": "Ambulance",
+      "mobility": "mobile",
+      "max_dispatch_km": 40,
+      "unit": "vehicles"
+    },
+    "rescue_team": {
+      "label": "Rescue team",
+      "mobility": "mobile",
+      "max_dispatch_km": 200,
+      "unit": "teams"
+    },
+    "water_tanker": {
+      "label": "Water tankers",
+      "mobility": "mobile",
+      "max_dispatch_km": 80,
+      "unit": "tankers"
+    },
+    "supply_depot": {
+      "label": "Relief supplies",
+      "mobility": "mobile",
+      "max_dispatch_km": 250,
+      "unit": "kits"
+    }
+  },
+  "hazards": {
+    "heatwave": {
+      "label": "Heatwave",
+      "impact_radius_km": 45,
+      "coverage": {
+        "categories": [
+          "cooling_center"
+        ],
+        "radius_km": 6,
+        "label": "cooling centre"
+      },
+      "needs": [
+        "cooling_center",
+        "hospital",
+        "ambulance",
+        "water_point",
+        "water_tanker",
+        "supply_depot"
+      ]
+    },
+    "flood": {
+      "label": "Flood",
+      "impact_radius_km": 150,
+      "coverage": {
+        "categories": [
+          "shelter"
+        ],
+        "radius_km": 20,
+        "label": "relief shelter"
+      },
+      "needs": [
+        "rescue_team",
+        "shelter",
+        "hospital",
+        "ambulance",
+        "water_tanker",
+        "supply_depot"
+      ]
+    },
+    "cyclone": {
+      "label": "Cyclone",
+      "impact_radius_km": 120,
+      "coverage": {
+        "categories": [
+          "shelter"
+        ],
+        "radius_km": 20,
+        "label": "cyclone shelter"
+      },
+      "needs": [
+        "shelter",
+        "rescue_team",
+        "hospital",
+        "ambulance",
+        "supply_depot",
+        "water_tanker"
+      ]
+    },
+    "earthquake": {
+      "label": "Earthquake",
+      "impact_radius_km": 100,
+      "coverage": {
+        "categories": [
+          "hospital"
+        ],
+        "radius_km": 25,
+        "label": "hospital"
+      },
+      "needs": [
+        "rescue_team",
+        "hospital",
+        "ambulance",
+        "shelter",
+        "supply_depot",
+        "water_tanker"
+      ]
+    },
+    "drought": {
+      "label": "Drought",
+      "impact_radius_km": 200,
+      "coverage": {
+        "categories": [
+          "water_point"
+        ],
+        "radius_km": 25,
+        "label": "safe water point"
+      },
+      "needs": [
+        "water_tanker",
+        "water_point",
+        "supply_depot",
+        "hospital"
+      ]
+    }
+  },
+  "evidence": {
+    "max_gps_offset_km": {
+      "activate": 1.5,
+      "dispatch": 5.0
+    },
+    "min_notes_chars": 15
+  }
+}
