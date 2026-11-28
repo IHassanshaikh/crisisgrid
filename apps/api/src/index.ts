@@ -1,0 +1,92 @@
+import express from 'express';
+import cors from 'cors';
+import { config } from './config';
+import { db, legacyBackupPath } from './db';
+import { authenticate } from './lib/auth';
+import { errorMiddleware } from './lib/http';
+import { auditRouter } from './routes/audit';
+import { authRouter } from './routes/auth';
+import { founderRouter } from './routes/founder';
+import { incidentsRouter } from './routes/incidents';
+import { missionsRouter } from './routes/missions';
+import { recommendationsRouter } from './routes/recommendations';
+import { resourcesRouter } from './routes/resources';
+import { aqiRouter } from './routes/aqi';
+import { emailRouter } from './routes/email';
+import { messagesRouter } from './routes/messages';
+import { notificationsRouter } from './routes/notifications';
+import { tasksRouter } from './routes/tasks';
+import { todosRouter } from './routes/todos';
+import { usersRouter } from './routes/users';
+import { eventsRouter, workspaceRouter } from './routes/workspace';
+
+export const app = express();
+app.disable('x-powered-by');
+
+// Only the web app's own origin may call the API from a browser.
+app.use(
+  cors({
+    origin(origin, cb) {
+      if (!origin || config.webOrigins.includes(origin)) return cb(null, true);
+      cb(null, false);
+    },
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    maxAge: 600,
+  }),
+);
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+app.use(express.json({ limit: '100kb' }));
+app.use(authenticate);
+
+app.get('/health', async (_req, res) => {
+  let dbOk = true;
+  try {
+    db.prepare('SELECT 1').get();
+  } catch {
+    dbOk = false;
+  }
+  let agents: unknown = { status: 'unreachable' };
+  try {
+    const r = await fetch(`${config.agentsUrl}/health`, { signal: AbortSignal.timeout(1500) });
+    agents = await r.json();
+  } catch {
+    /* agents offline */
+  }
+  res.status(dbOk ? 200 : 503).json({ status: dbOk ? 'ok' : 'error', db: dbOk ? 'connected' : 'disconnected', agents });
+});
+
+app.use('/api/auth', authRouter);
+app.use('/api/incidents', incidentsRouter);
+app.use('/api/resources', resourcesRouter);
+app.use('/api/recommendations', recommendationsRouter);
+app.use('/api/missions', missionsRouter);
+app.use('/api/founder', founderRouter);
+app.use('/api/aqi', aqiRouter);
+app.use('/api/audit', auditRouter);
+app.use('/api/users', usersRouter);
+app.use('/api/tasks', tasksRouter);
+app.use('/api/todos', todosRouter);
+app.use('/api/messages', messagesRouter);
+app.use('/api/notifications', notificationsRouter);
+app.use('/api/email', emailRouter);
+app.use('/api/workspace', workspaceRouter);
+app.use('/api/events', eventsRouter);
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
+app.use(errorMiddleware);
+
+if (require.main === module) {
+  app.listen(config.port, config.host, () => {
+    console.log(`CrisisGrid API on http://${config.host}:${config.port}`);
+    console.log(`Allowed web origins: ${config.webOrigins.join(', ')}`);
+    if (config.demoPasswordIsDefault) console.log('Demo accounts use the default password (set DEMO_PASSWORD to change it).');
+    const moved = legacyBackupPath();
+    if (moved) console.log(`Old demo database moved to ${moved}`);
+  });
+}

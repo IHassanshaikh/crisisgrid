@@ -1,0 +1,17 @@
+{
+  "name": "crisisgrid",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "dev:api": "pnpm --filter api dev",
+    "dev:web": "pnpm --filter web dev",
+    "dev:agents": "services/agents/.venv/Scripts/uvicorn.exe app.main:app --app-dir services/agents --host 127.0.0.1 --port 8000 --reload",
+    "db:init": "pnpm --filter api db:init",
+    "db:reset": "pnpm --filter api db:reset",
+    "test:api": "pnpm --filter api test",
+    "test:web": "pnpm --filter web test",
+    "test:agents": "services/agents/.venv/Scripts/pytest.exe -c services/agents/pytest.ini services/agents/tests -v",
+    "test": "pnpm test:api && pnpm test:web && pnpm test:agents",
+    "typecheck": "pnpm --filter api typecheck && pnpm --filter web typecheck"
+  }
+}

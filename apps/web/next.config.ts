@@ -1,0 +1,51 @@
+import fs from 'fs';
+import path from 'path';
+import type { NextConfig } from 'next';
+
+/**
+ * Next.js only reads .env files in apps/web, but this project keeps one .env at
+ * the repo root. Read NEXT_PUBLIC_API_URL and API_PORT from there so the website
+ * always calls the right API port.
+ */
+function rootEnv(): Record<string, string> {
+  try {
+    const text = fs.readFileSync(path.resolve(__dirname, '../../.env'), 'utf8');
+    const out: Record<string, string> = {};
+    for (const line of text.split(/\r?\n/)) {
+      const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+      if (m && (m[1] === 'NEXT_PUBLIC_API_URL' || m[1] === 'API_PORT')) out[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+const env = rootEnv();
+const apiUrl =
+  process.env.NEXT_PUBLIC_API_URL || env.NEXT_PUBLIC_API_URL || `http://127.0.0.1:${process.env.API_PORT || env.API_PORT || 4100}`;
+
+const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_API_URL: apiUrl,
+  },
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
+        ],
+      },
+      {
+        source: '/sw.js',
+        headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'Service-Worker-Allowed', value: '/' }],
+      },
+    ];
+  },
+};
+
+export default nextConfig;

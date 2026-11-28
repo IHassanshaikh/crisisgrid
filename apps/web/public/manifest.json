@@ -1,0 +1,11 @@
+{
+  "name": "CrisisGrid Field",
+  "short_name": "CrisisGrid",
+  "description": "Field check-ins for disaster response drills. Works offline.",
+  "start_url": "/field",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f6f8",
+  "theme_color": "#1d5bb8",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
