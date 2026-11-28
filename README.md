@@ -22,6 +22,7 @@ Drill-based response planning for district control rooms in **Pakistan** and **I
 ![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)
 ![Google Gemini](https://img.shields.io/badge/Gemini_2.5-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)
 ![OR-Tools](https://img.shields.io/badge/OR--Tools-4285F4?style=for-the-badge&logo=google&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-F59F0A?style=for-the-badge)
 
 <br/>
 
@@ -294,7 +295,7 @@ pnpm test:agents   # 25 tests: allocation limits, coverage, AI-output validation
 
 <div align="center">
 
-Made for district control rooms in Pakistan and India.<br/>
+Made for district control rooms in Pakistan and India · [MIT License](LICENSE)<br/>
 **Questions or a demo?** 📞 [+92 310 1022778](tel:+923101022778) · ✉️ [hassanshaikh9717@gmail.com](mailto:hassanshaikh9717@gmail.com)
 
 </div>
