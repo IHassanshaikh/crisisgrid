@@ -23,6 +23,10 @@ import { eventsRouter, workspaceRouter } from './routes/workspace';
 
 export const app = express();
 app.disable('x-powered-by');
+// On Vercel every request arrives through its proxy. Without this, req.ip is the same for all
+// visitors and the sign-in and sign-up limits are shared by everyone. Vercel overwrites
+// X-Forwarded-For with the real client address; elsewhere the header is not trusted.
+app.set('trust proxy', process.env.VERCEL === '1');
 
 // Only the web app's own origin may call the API from a browser.
 app.use(

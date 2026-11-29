@@ -232,7 +232,7 @@ export default function DashboardPage() {
               </div>
             )}
 
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               <Card className="cg-rise p-5" aria-labelledby="my-tasks">
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="my-tasks" className="flex items-center gap-1 text-base font-semibold text-ink">
@@ -328,7 +328,7 @@ export default function DashboardPage() {
               </Card>
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               <Card className="p-5" aria-labelledby="activity">
                 <h2 id="activity" className="flex items-center gap-1 text-base font-semibold text-ink">
                   Recent activity

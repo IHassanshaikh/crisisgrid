@@ -72,7 +72,8 @@ export function AqiHighlight() {
     [data, filter],
   );
   const withReading = cities.filter((c) => c.reading.aqi !== null);
-  const worst = withReading[0];
+  // "Worst now" must be a current reading; an old one is used (and labelled) only if nothing is current.
+  const worst = withReading.find((c) => !c.reading.stale) ?? withReading[0];
   const harmful = withReading.filter((c) => isHarmful(c.reading.category));
   const place = filter === 'IN' ? 'Indian' : filter === 'PK' ? 'Pakistani' : '';
 
@@ -90,6 +91,7 @@ export function AqiHighlight() {
         {collapsed && worst && (
           <span className="text-sm text-ink-2">
             Worst: <strong className="text-ink">{worst.name}</strong> {worst.reading.aqi} · {AQI_META[worst.reading.category].label}
+            {worst.reading.stale && ` · Old reading (${ageLabel(worst.reading.observed_at)})`}
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
@@ -159,6 +161,9 @@ export function AqiHighlight() {
                       <p className="text-sm font-medium text-ink">{AQI_META[worst.reading.category].label}</p>
                     </div>
                   </div>
+                  {worst.reading.stale && (
+                    <p className="mt-2 text-xs font-semibold text-ink">Old reading ({ageLabel(worst.reading.observed_at)})</p>
+                  )}
                   <p className="mt-3 text-sm text-ink">{AQI_META[worst.reading.category].advice}</p>
                   <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2">
                     {worst.reading.pm25 !== null && <span>PM2.5 index {worst.reading.pm25}</span>}

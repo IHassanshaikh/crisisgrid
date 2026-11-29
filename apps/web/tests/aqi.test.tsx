@@ -92,6 +92,27 @@ describe('dashboard air-quality board', () => {
     expect(window.localStorage.getItem('cg_aqi_collapsed')).toBe('1');
   });
 
+  it('headlines a current reading over a higher old one, and labels an old headline', async () => {
+    const old = { stale: true, observed_at: new Date(Date.now() - 6 * 3_600_000).toISOString() };
+    mockCities().mockResolvedValue({
+      configured: true,
+      source: { name: 'World Air Quality Index Project', url: 'https://aqicn.org', scale: 'US EPA AQI' },
+      fetched_at: new Date().toISOString(),
+      cities: [city('patna', 'Patna', 'IN', reading(400, old)), city('delhi', 'Delhi', 'IN', reading(160)), city('lahore', 'Lahore', 'PK', reading(300, old))],
+    });
+    render(<AqiHighlight />);
+    await screen.findByText('Worst Indian city now');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide air quality' }));
+    expect(screen.getByText(/Worst:/)).toHaveTextContent('Delhi 160');
+    expect(screen.getByText(/Worst:/)).not.toHaveTextContent('Old reading');
+
+    // Nothing current in Pakistan: the old reading is still shown, and says so.
+    fireEvent.click(screen.getByRole('button', { name: 'Show air quality' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Pakistan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide air quality' }));
+    expect(screen.getByText(/Worst:/)).toHaveTextContent(/Lahore 300.*Old reading/);
+  });
+
   it('explains how to switch it on when no token is set', async () => {
     mockCities(false);
     render(<AqiHighlight />);
