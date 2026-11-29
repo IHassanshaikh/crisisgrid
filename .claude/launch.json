@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "api", "runtimeExecutable": "pnpm.cmd", "runtimeArgs": ["dev:api"], "port": 4100 },
+    { "name": "agents", "runtimeExecutable": "node", "runtimeArgs": ["scripts/agents.mjs", "dev"], "port": 8000 },
+    { "name": "web", "runtimeExecutable": "pnpm.cmd", "runtimeArgs": ["dev:web"], "port": 3005 }
+  ]
+}

@@ -3,7 +3,7 @@
  * Keeps the app shell and static assets available offline. API calls are never
  * cached here: offline updates are queued by the app itself (localStorage).
  */
-const CACHE = 'crisisgrid-field-v2';
+const CACHE = 'crisisgrid-field-v3';
 const SHELL = ['/field', '/login', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -24,18 +24,20 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // Static build assets: cache first.
+  // Static build assets: network first, cached copy when offline. Cache first would
+  // keep serving old chunks to a dev server later run on the same origin, whose
+  // file names do not change between builds.
   if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(
-      caches.match(req).then(
-        (hit) =>
-          hit ||
-          fetch(req).then((res) => {
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put(req, copy));
-            return res;
-          }),
-      ),
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((hit) => hit || Response.error())),
     );
     return;
   }
