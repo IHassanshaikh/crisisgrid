@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CalendarClock, MessageSquare, Pencil, Send, Trash2, UserRound } from 'lucide-react';
 import { api, ApiError, fieldErrors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -158,6 +158,7 @@ export function TaskDetailView({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const { user: me } = useAuth();
+  const seen = useRef<string | null>(null);
 
   useEffect(() => {
     let cancel = false;
@@ -166,8 +167,12 @@ export function TaskDetailView({
       .then((t) => {
         if (cancel) return;
         setTask(t);
-        setProgress(t.progress);
-        setError(null);
+        // Reset the slider only when the task really changed, not on every refresh.
+        if (seen.current !== `${t.id}|${t.updated_at}`) {
+          setProgress(t.progress);
+          setError(null);
+        }
+        seen.current = `${t.id}|${t.updated_at}`;
       })
       .catch((e) => !cancel && setError(e instanceof ApiError ? e.message : 'Could not load the task.'));
     return () => {
@@ -175,7 +180,8 @@ export function TaskDetailView({
     };
   }, [taskId, version]);
 
-  if (error) return <Notice tone="danger">{error}</Notice>;
+  // A failed refresh or action keeps the task on screen; the message is shown inside it.
+  if (error && !task) return <Notice tone="danger">{error}</Notice>;
   if (!task) return <Spinner label="Loading task" />;
 
   async function act(key: string, fn: () => Promise<unknown>, done?: string) {

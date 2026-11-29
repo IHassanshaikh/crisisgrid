@@ -33,8 +33,11 @@ export function NotificationBell() {
     if (open) load();
   }, [open, load]);
 
-  useLiveEvent(['notification'], (d) => {
-    if (open) setItems((prev) => [d as AppNotification, ...(prev ?? [])]);
+  useLiveEvent(['notification'], (d, type) => {
+    if (!open) return;
+    if (type === 'reconnected') return void load();
+    const n = d as AppNotification;
+    setItems((prev) => (prev?.some((x) => x.id === n.id) ? prev : [n, ...(prev ?? [])]));
   });
 
   useEffect(() => {
@@ -60,7 +63,13 @@ export function NotificationBell() {
   }
 
   async function readAll() {
-    await api.readAllNotifications().catch(() => undefined);
+    try {
+      await api.readAllNotifications();
+    } catch {
+      setError('Could not mark them as read. Try again.');
+      return;
+    }
+    setError(null);
     setUnreadNotifications(0);
     setItems((prev) => prev?.map((x) => ({ ...x, read_at: x.read_at ?? new Date().toISOString() })) ?? null);
   }

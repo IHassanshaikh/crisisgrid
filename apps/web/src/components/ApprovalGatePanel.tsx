@@ -32,7 +32,10 @@ export function ApprovalGatePanel({ plan, runs, canAct, onDecide }: Props) {
     setRejecting(false);
     setReason('');
     setError(null);
-  }, [plan?.id, missions]);
+    setResult(null);
+    // Keyed on the plan id alone: background refreshes deliver the same plan as new objects.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan?.id]);
 
   if (!plan) {
     return <Empty>The plan matches verified resources to the districts that need them most. Nothing is sent until you approve it.</Empty>;

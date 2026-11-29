@@ -38,6 +38,7 @@ export default function ProfilePage() {
     e.preventDefault();
     const local: Record<string, string> = {};
     if (form.display_name.trim().length < 2) local.display_name = 'Enter your full name.';
+    if (!form.email.trim() && profile?.email) local.email = 'Enter a valid email address.';
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) local.email = 'Enter a valid email address.';
     setErrors(local);
     if (Object.keys(local).length) return;

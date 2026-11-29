@@ -49,6 +49,16 @@ export interface SyncResult {
   stoppedOffline: boolean;
 }
 
+/** Send the saved queue and store what is left, including anything saved while sending. */
+export async function syncAndStore(): Promise<{ result: SyncResult; remaining: QueuedAction[] }> {
+  const items = loadQueue();
+  const { result, remaining } = await syncQueue(items);
+  const handled = new Set(items.map((i) => i.id));
+  const left = [...remaining, ...loadQueue().filter((i) => !handled.has(i.id))];
+  saveQueue(left);
+  return { result, remaining: left };
+}
+
 /**
  * Send queued actions in order. Network errors stop the sync and keep everything
  * not yet sent. Items the server rejects are kept with the reason, so the

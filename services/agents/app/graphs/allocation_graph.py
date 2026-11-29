@@ -84,7 +84,8 @@ def mission_planning_node(state: AllocationState) -> AllocationState:
     t0 = time.perf_counter()
     inc = state['incident']
     hazard_label = hazards.hazard(inc['hazard_type'])['label'].lower()
-    team_prefix = 'PDMA Sindh' if inc['country_code'] == 'PK' else inc['admin_level_1'] + ' SDMA'
+    region = inc['admin_level_1']
+    team_prefix = f'PDMA {region}' if inc['country_code'] == 'PK' else f'{region} SDMA'
     missions = []
     for idx, a in enumerate(state['allocation_result']['assignments'], start=1):
         template = ACTION_TEXT.get(a['category'], 'Deploy {res} to {district}')

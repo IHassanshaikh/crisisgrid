@@ -211,14 +211,17 @@ tasksRouter.get(
         WHERE u.task_id = ? ORDER BY u.created_at, u.rowid`,
       task.id,
     );
+    const writes = user.role !== 'auditor';
+    // Editing and deleting are manager actions (see the PATCH and DELETE routes).
+    const owner = isManager(user) || (writes && task.created_by === user.id);
     res.json({
       ...task,
       updates,
       permissions: {
-        edit: isManager(user) || task.created_by === user.id,
-        update_progress: task.assigned_to === user.id || isManager(user) || task.created_by === user.id,
-        complete: isManager(user) || task.created_by === user.id,
-        comment: user.role !== 'auditor',
+        edit: isManager(user),
+        update_progress: writes && (task.assigned_to === user.id || owner),
+        complete: owner,
+        comment: writes,
       },
     });
   }),
@@ -287,6 +290,7 @@ tasksRouter.post(
     const user = currentUser(req);
     const task = getTask(String(req.params.id));
     assertCanSee(user, task);
+    if (user.role === 'auditor') throw new HttpError(403, 'Auditors have read-only access.');
     const body = parse(StatusSchema, req.body);
     const isOwner = isManager(user) || task.created_by === user.id;
     const isAssignee = task.assigned_to === user.id;

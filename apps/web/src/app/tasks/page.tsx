@@ -90,8 +90,9 @@ function TasksView() {
     if (user) api.users().then(setUsers).catch(() => setUsers([]));
   }, [user]);
 
-  useLiveEvent(['task'], (d) => {
+  useLiveEvent(['task'], (d, type) => {
     load();
+    if (type === 'reconnected') return setVersion((v) => v + 1);
     const ev = d as { id?: string; action?: string };
     if (ev.id && ev.id === openId) {
       if (ev.action === 'deleted') setOpenId(null);

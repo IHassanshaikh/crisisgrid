@@ -26,7 +26,7 @@ export function Footer() {
           <ul className="mt-3 space-y-2 text-sm">
             {LINKS.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className="text-ink-2 transition-colors hover:text-accent">
+                <Link href={l.href} className="inline-block py-0.5 text-ink-2 transition-colors hover:text-accent">
                   {l.label}
                 </Link>
               </li>
@@ -37,12 +37,12 @@ export function Footer() {
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">Get in touch</p>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
-              <a href={`tel:${CONTACT.phoneHref}`} className="inline-flex items-center gap-2 text-ink-2 transition-colors hover:text-accent">
+              <a href={`tel:${CONTACT.phoneHref}`} className="inline-flex items-center gap-2 py-0.5 text-ink-2 transition-colors hover:text-accent">
                 <Phone className="h-4 w-4" aria-hidden /> {CONTACT.phone}
               </a>
             </li>
             <li>
-              <a href={`mailto:${CONTACT.email}`} className="inline-flex items-center gap-2 break-all text-ink-2 transition-colors hover:text-accent">
+              <a href={`mailto:${CONTACT.email}`} className="inline-flex items-center gap-2 break-all py-0.5 text-ink-2 transition-colors hover:text-accent">
                 <Mail className="h-4 w-4 shrink-0" aria-hidden /> {CONTACT.email}
               </a>
             </li>

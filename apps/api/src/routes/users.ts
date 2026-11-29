@@ -11,7 +11,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { one, run } from '../db';
-import { currentUser, destroyUserSessions, requireRole, ROLES } from '../lib/auth';
+import { checkLoginRate, currentUser, destroyOtherSessions, destroyUserSessions, requireRole, ROLES } from '../lib/auth';
 import { handler, HttpError, parse } from '../lib/http';
 import { notify } from '../lib/notify';
 import { hashPassword, verifyPassword } from '../lib/passwords';
@@ -76,6 +76,8 @@ usersRouter.post(
   handler((req, res) => {
     const me = currentUser(req);
     const body = parse(z.object({ current_password: z.string().min(1).max(200), new_password: z.string().max(200) }), req.body);
+    // A stolen session must not be able to guess the current password without limit.
+    checkLoginRate(`password|${me.id}`, 10, 'Too many attempts. Try again in 15 minutes.');
     const row = one<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = ?', me.id)!;
     if (!verifyPassword(body.current_password, row.password_hash)) {
       throw new HttpError(400, 'Your current password is not right.', { fieldErrors: { current_password: ['Not right.'] } });
@@ -83,6 +85,7 @@ usersRouter.post(
     const issue = passwordProblem(body.new_password);
     if (issue) throw new HttpError(400, issue, { fieldErrors: { new_password: [issue] } });
     run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(body.new_password), me.id);
+    destroyOtherSessions(me.id, req);
     recordAuditEvent(me, 'password_changed', 'users', me.id);
     res.json({ ok: true });
   }),

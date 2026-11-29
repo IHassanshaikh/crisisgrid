@@ -192,6 +192,14 @@ export function syncIfStale(): void {
   }
 }
 
+/** Turso only: pull now, ignoring the interval. Returns false if there is nothing to pull from. */
+export function syncNow(): boolean {
+  if (!usingTurso || !opened) return false;
+  lastSync = 0;
+  syncIfStale();
+  return true;
+}
+
 /** Run fn inside a transaction. */
 export function tx<T>(fn: () => T): T {
   db.exec('BEGIN IMMEDIATE');

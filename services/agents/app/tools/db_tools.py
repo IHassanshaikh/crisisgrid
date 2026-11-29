@@ -68,11 +68,12 @@ def get_incident(db_path: str, incident_id: str) -> dict[str, Any] | None:
 
 
 def committed_resource_ids(db_path: str) -> set[str]:
-    """Resources already tied to an unfinished mission (any incident)."""
+    """Resources already tied to an unfinished mission of an active incident."""
     placeholders = ','.join('?' for _ in ACTIVE_MISSION_STATUSES)
     with connect(db_path) as conn:
         rows = conn.execute(
-            f'SELECT DISTINCT resource_id FROM missions WHERE resource_id IS NOT NULL AND status IN ({placeholders})',
+            'SELECT DISTINCT m.resource_id FROM missions m JOIN incidents i ON i.id = m.incident_id '
+            f"WHERE m.resource_id IS NOT NULL AND i.status = 'active' AND m.status IN ({placeholders})",
             ACTIVE_MISSION_STATUSES,
         ).fetchall()
     return {r['resource_id'] for r in rows}
@@ -179,7 +180,7 @@ def get_evidence(db_path: str, incident_id: str) -> list[dict[str, Any]]:
     with connect(db_path) as conn:
         rows = conn.execute(
             '''SELECT e.* FROM evidence_logs e JOIN missions m ON m.id = e.mission_id
-               WHERE m.incident_id = ? ORDER BY e.created_at''',
+               WHERE m.incident_id = ? ORDER BY e.created_at, e.rowid''',
             (incident_id,),
         ).fetchall()
     return [dict(r) for r in rows]

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { ApiError } from '@/lib/api';
+import { ApiError, fieldErrors } from '@/lib/api';
 import { COUNTRY_LABEL, HAZARD_LABEL, SEVERITY_LABEL } from '@/lib/format';
 import type { CountryCode, HazardType, Incident, NewIncident, Severity } from '@/lib/types';
 import { Button, Field, Notice, Status, cx, inputClass } from './ui';
@@ -60,7 +60,9 @@ function NewIncidentForm({ onCreate, onCancel }: { onCreate: Props['onCreate']; 
       });
       onCancel();
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : 'Could not create the incident.');
+      const fields = fieldErrors(err);
+      setErrors(fields);
+      setServerError(fields.lat ?? (err instanceof ApiError ? err.message : 'Could not create the incident.'));
     } finally {
       setBusy(false);
     }
@@ -71,7 +73,7 @@ function NewIncidentForm({ onCreate, onCancel }: { onCreate: Props['onCreate']; 
       <p className="text-xs text-ink-3">New incidents are always drills in this version.</p>
       {serverError && <Notice tone="danger">{serverError}</Notice>}
       <Field label="Name" error={errors.title}>
-        {(p) => <input {...p} className={inputClass} value={form.title} onChange={set('title')} placeholder="e.g. Hyderabad heatwave" />}
+        {(p) => <input {...p} className={inputClass} value={form.title} maxLength={120} onChange={set('title')} placeholder="e.g. Hyderabad heatwave" />}
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Hazard">

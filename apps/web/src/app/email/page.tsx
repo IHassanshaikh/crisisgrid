@@ -157,8 +157,13 @@ export default function EmailAgentPage() {
   }
 
   async function removeDraft(id: string) {
-    await api.deleteEmailDraft(id).catch(() => undefined);
     setConfirmDelete(null);
+    try {
+      await api.deleteEmailDraft(id);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not delete the draft.');
+      return;
+    }
     if (editor?.saved_id === id) setEditor((e) => (e ? { ...e, saved_id: null } : e));
     loadDrafts();
   }
@@ -314,10 +319,10 @@ export default function EmailAgentPage() {
               {!generating && editor && (
                 <div className="mt-4 space-y-3">
                   <Field label="To">
-                    {(p) => <input {...p} className={inputClass} value={editor.recipient} onChange={(e) => setEditor({ ...editor, recipient: e.target.value })} />}
+                    {(p) => <input {...p} className={inputClass} value={editor.recipient} maxLength={160} onChange={(e) => setEditor({ ...editor, recipient: e.target.value })} />}
                   </Field>
                   <Field label="Subject">
-                    {(p) => <input {...p} className={inputClass} value={editor.subject} onChange={(e) => setEditor({ ...editor, subject: e.target.value })} />}
+                    {(p) => <input {...p} className={inputClass} value={editor.subject} maxLength={200} onChange={(e) => setEditor({ ...editor, subject: e.target.value })} />}
                   </Field>
                   <Field label="Email">
                     {(p) => (
@@ -326,6 +331,7 @@ export default function EmailAgentPage() {
                         rows={14}
                         className={cx(inputClass, 'font-[inherit] leading-relaxed')}
                         value={editor.body}
+                        maxLength={8000}
                         onChange={(e) => setEditor({ ...editor, body: e.target.value })}
                       />
                     )}
@@ -337,7 +343,7 @@ export default function EmailAgentPage() {
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="primary" onClick={save} busy={saving} disabled={!editor.subject.trim() || !editor.body.trim()}>
+                    <Button variant="primary" onClick={save} busy={saving} disabled={!editor.recipient.trim() || !editor.subject.trim() || !editor.body.trim()}>
                       {!saving && <Save className="h-4 w-4" aria-hidden />}
                       {editor.saved_id ? 'Save changes' : 'Save draft'}
                     </Button>

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { all, one, parseJson, run, tx, type Row } from '../db';
 import { currentUser, requireRole, type Role } from '../lib/auth';
 import { newCheckInCode } from '../lib/evidence';
+import { UNFINISHED } from '../lib/incidents';
 import { annotateResource } from '../lib/hazards';
 import { handler, HttpError, parse } from '../lib/http';
 import { recordAuditEvent } from '../middleware/audit';
@@ -52,8 +53,6 @@ interface ProposedMission {
   deadline_hours?: number;
 }
 
-const ACTIVE = "('pending','accepted','en_route','arrived','flagged')";
-
 function createMissions(rec: Row, proposals: ProposedMission[]) {
   const created: Row[] = [];
   const skipped: Array<{ resource: string; reason: string }> = [];
@@ -63,7 +62,11 @@ function createMissions(rec: Row, proposals: ProposedMission[]) {
       skipped.push({ resource: p.resource_name ?? p.resource_id, reason: 'Resource no longer exists' });
       continue;
     }
-    const busy = one(`SELECT 1 AS x FROM missions WHERE resource_id = ? AND status IN ${ACTIVE}`, p.resource_id);
+    const busy = one(
+      `SELECT 1 AS x FROM missions m JOIN incidents i ON i.id = m.incident_id
+        WHERE m.resource_id = ? AND i.status = 'active' AND m.status IN ${UNFINISHED}`,
+      p.resource_id,
+    );
     if (busy) {
       skipped.push({ resource: String(resource.name), reason: 'Already on another mission' });
       continue;
@@ -126,6 +129,9 @@ recommendationsRouter.post(
     const nextStatus = body.action === 'approve' ? 'approved' : body.action === 'edit' ? 'edited' : 'rejected';
 
     const result = tx(() => {
+      // Checked again under the write lock: another coordinator (or server instance) may have just decided it.
+      const current = one('SELECT status FROM recommendations WHERE id = ?', String(rec.id));
+      if (current?.status !== 'pending') throw new HttpError(409, `Already ${current?.status}.`);
       let missions = { created: [] as Row[], skipped: [] as Array<{ resource: string; reason: string }> };
       let finalPayload = payload;
       if (rec.type === 'allocation' && body.action !== 'reject') {

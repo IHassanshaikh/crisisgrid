@@ -5,7 +5,7 @@ import { ArrowLeft, Check, CloudOff, LocateFixed, Wifi } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { useRequireRole } from '@/lib/auth';
 import { MISSION_STATUS_LABEL, dueIn, plural } from '@/lib/format';
-import { applyQueue, loadQueue, saveQueue, syncQueue, type QueuedAction } from '@/lib/offlineQueue';
+import { applyQueue, loadQueue, saveQueue, syncAndStore, type QueuedAction } from '@/lib/offlineQueue';
 import type { Mission, MissionStatus } from '@/lib/types';
 import { CommandHeader } from '@/components/CommandHeader';
 import { MISSION_TONE } from '@/components/FieldWorkPanel';
@@ -89,6 +89,10 @@ function CheckInForm({ mission, online, onDone }: { mission: Mission; online: bo
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (location && (Math.abs(location.lat) > 90 || Math.abs(location.lon) > 180)) {
+      setError('Check the location: latitude is -90 to 90 and longitude -180 to 180.');
+      return;
+    }
     const payload = {
       check_in_code: code.trim(),
       gps_lat: location?.lat ?? null,
@@ -232,13 +236,11 @@ export default function FieldPage() {
   const sync = useCallback(async () => {
     // One send at a time: a second run would post the same updates again.
     if (syncing.current) return;
-    const items = loadQueue();
-    if (!items.length) return;
+    if (!loadQueue().length) return;
     syncing.current = true;
-    const { result, remaining } = await syncQueue(items).finally(() => {
+    const { result, remaining } = await syncAndStore().finally(() => {
       syncing.current = false;
     });
-    saveQueue(remaining);
     setQueue(remaining);
     if (result.stoppedOffline) setMessage({ tone: 'warn', text: `Sent ${result.sent}. Still offline — the rest will be sent later.` });
     else if (result.failed.length) setMessage({ tone: 'danger', text: `Sent ${result.sent}. ${plural(result.failed.length, 'item')} could not be sent — see below.` });

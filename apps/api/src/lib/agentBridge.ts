@@ -29,7 +29,10 @@ export async function postToAgents<T>(path: string, body: unknown): Promise<T> {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(config.agentsTimeoutMs),
     });
-  } catch {
+  } catch (err) {
+    if ((err as { name?: string }).name === 'TimeoutError') {
+      throw new HttpError(504, 'The agent service took too long to answer. Try again in a moment.');
+    }
     throw new HttpError(503, 'The agent service is not running. Start it with `pnpm dev:agents`.');
   }
   if (!resp.ok) {
@@ -47,7 +50,11 @@ export async function postToAgents<T>(path: string, body: unknown): Promise<T> {
     }
     throw new HttpError(502, `The agent service failed (${resp.status}). Check its terminal for details.`);
   }
-  return (await resp.json()) as T;
+  try {
+    return (await resp.json()) as T;
+  } catch {
+    throw new HttpError(502, 'The agent service sent an unreadable reply. Try again.');
+  }
 }
 
 const VALID_UNCERTAINTY = new Set(['low', 'medium', 'high']);
@@ -59,6 +66,9 @@ export function persistAgentRuns(
   step: Step,
   runs: AgentRunInput[],
 ): string {
+  if (!Array.isArray(runs) || runs.some((r) => !r || typeof r.agent_name !== 'string')) {
+    throw new HttpError(502, 'The agent service sent an incomplete reply. Nothing was saved.');
+  }
   const groupId = randomUUID();
   for (const r of runs) {
     run(

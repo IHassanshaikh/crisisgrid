@@ -299,13 +299,13 @@ Wherever a rule-based fallback is used, the screen says so ("Rules (AI not used)
 ## ✅ Tests
 
 ```bash
-pnpm test:api      # 52 tests: auth, sign-up, roles, approval gate, evidence rules, tasks, to-dos, chat,
+pnpm test:api      # 60 tests: auth, sign-up, roles, approval gate, evidence rules, tasks, to-dos, chat,
                    #           real-time stream, polling fallback, email agent, audit log, air quality, bundled assets
-pnpm test:web      # 45 tests: response steps, approval UI, offline queue, sign-in/up, to-do,
+pnpm test:web      # 51 tests: response steps, approval UI, offline queue, sign-in/up, to-do,
                    #           AI email states, footer links, air quality
-pnpm test:agents   # 28 tests: allocation limits, coverage, AI-output validation, SitRep, advisories,
+pnpm test:agents   # 30 tests: allocation limits, coverage, AI-output validation, SitRep, advisories,
                    #           email agent (never falls back), Turso reader
-pnpm test:e2e      # 27 browser tests (Playwright + your installed Chrome) against the running app:
+pnpm test:e2e      # 29 browser tests (Playwright + your installed Chrome) against the running app:
                    #           every page for every role on desktop and phone (no console errors, no
                    #           sideways scrolling, role redirects), and full journeys: sign-up, tasks
                    #           across two users, to-do, chat, profile, people, AI email, response workflow
@@ -322,9 +322,10 @@ pnpm test:e2e      # 27 browser tests (Playwright + your installed Chrome) again
 
 - **Not production software**: no single sign-on, email verification, password reset or HTTPS; tokens live in browser storage.
 - **No outgoing email**: the AI agent drafts; you send from your own mail app.
+- **Sign-in limits count per server instance** on serverless hosting, so they are weaker there than on one server.
+- **No linter is configured**; type checking and tests are the automated checks.
 - **Real-time runs in one API process**; several API servers would need a shared message bus. On Vercel, pages poll every 5 seconds instead.
 - **Demo resources go stale after 24 hours** on a long-lived database, as the drill rules intend. Coordinators re-verify them under **Resources**.
-- **`zod` advisory (memory use on oversized input)** is fixed only in zod 4, a breaking upgrade. Exposure is limited because the API rejects request bodies over 100 KB.
 - **Check-in codes are typed in**; QR scanning is not built yet.
 - **Offline use is limited to the field app** (service worker in production builds).
 - **Advisory translations need a native speaker's check** before any real use.

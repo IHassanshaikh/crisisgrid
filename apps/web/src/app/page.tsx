@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useAuth, useRequireRole } from '@/lib/auth';
 import { COUNTRY_LABEL, HAZARD_LABEL, SEVERITY_LABEL, plural } from '@/lib/format';
@@ -61,11 +61,18 @@ export default function CommandCenterPage() {
     }
   }, []);
 
+  const selectedRef = useRef<string | null>(null);
+  selectedRef.current = selectedId;
+
   const loadOverview = useCallback(async (id: string) => {
     try {
-      setOverview(await api.overview(id));
+      const next = await api.overview(id);
+      // A slow reply for another incident must not replace the one on screen.
+      if (selectedRef.current !== id) return;
+      setOverview(next);
+      setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : 'Could not load this incident.');
+      if (selectedRef.current === id) setLoadError(err instanceof ApiError ? err.message : 'Could not load this incident.');
     }
   }, []);
 

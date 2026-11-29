@@ -7,7 +7,7 @@ import { persistAgentRuns, postToAgents, type AgentRunInput } from '../lib/agent
 import { COUNTRY_BOUNDS, rules } from '../lib/hazards';
 import { handler, HttpError, parse } from '../lib/http';
 import { recordAuditEvent } from '../middleware/audit';
-import { getIncidentOr404, requireActive } from '../lib/incidents';
+import { assertCanReopen, getIncidentOr404, requireActive } from '../lib/incidents';
 import { handleDraftAdvisory, handleGenerateSitRep } from './reports';
 import { missionRowsForIncident } from './missions';
 
@@ -89,6 +89,7 @@ incidentsRouter.patch(
     const user = currentUser(req);
     const { status } = parse(z.object({ status: z.enum(['active', 'closed']) }), req.body);
     const incident = getIncidentOr404(String(req.params.id));
+    if (status === 'active' && incident.status === 'closed') assertCanReopen(String(incident.id));
     run('UPDATE incidents SET status = ? WHERE id = ?', status, incident.id as string);
     recordAuditEvent(user, status === 'closed' ? 'incident_closed' : 'incident_reopened', 'incidents', String(incident.id));
     res.json(one('SELECT * FROM incidents WHERE id = ?', incident.id as string));

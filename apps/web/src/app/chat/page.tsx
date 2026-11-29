@@ -63,12 +63,13 @@ export default function ChatPage() {
 
   const loadThread = useCallback(
     async (id: string) => {
-      setThreadError(null);
       try {
         const r = await api.messagesWith(id);
         if (partnerRef.current !== id) return;
-        setMessages(r.messages);
-        markRead(id);
+        setThreadError((e) => (e?.startsWith('Could not load') ? null : e));
+        // Keep messages still sending (or failed) that the server does not have.
+        setMessages((list) => [...r.messages, ...(list ?? []).filter((m) => (m.pending || m.failed) && m.recipient_id === id)]);
+        if (r.messages.some((m) => m.sender_id === id && !m.read_at)) markRead(id);
       } catch (e) {
         setThreadError(e instanceof ApiError ? e.message : 'Could not load messages.');
       }
@@ -86,12 +87,15 @@ export default function ChatPage() {
   useEffect(() => {
     if (!partnerId) return;
     setMessages(null);
+    setThreadError(null);
     loadThread(partnerId);
   }, [partnerId, loadThread]);
 
+  // Only a new last message scrolls; a refresh must not pull someone away from older messages.
+  const lastId = messages?.at(-1)?.id;
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages]);
+  }, [lastId]);
 
   useLiveEvent(['message', 'messages_read', 'user'], (d, type) => {
     if (type === 'reconnected') {

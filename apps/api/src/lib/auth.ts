@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { config } from '../config';
-import { one, run } from '../db';
+import { one, run, syncNow } from '../db';
 import { HttpError } from './http';
 
 export type Role = 'coordinator' | 'field_responder' | 'founder' | 'auditor' | 'member';
@@ -53,12 +53,15 @@ function bearer(req: Request): string | null {
 export function authenticate(req: Request, _res: Response, next: NextFunction): void {
   const token = bearer(req);
   if (token) {
-    const user = one<SessionUser & { expires_at: string }>(
-      `SELECT u.id, u.username, u.display_name, u.role, u.team, s.expires_at
-         FROM sessions s JOIN users u ON u.id = s.user_id
-        WHERE s.token_hash = ? AND u.is_active = 1`,
-      sha256(token),
-    );
+    const find = () =>
+      one<SessionUser & { expires_at: string }>(
+        `SELECT u.id, u.username, u.display_name, u.role, u.team, s.expires_at
+           FROM sessions s JOIN users u ON u.id = s.user_id
+          WHERE s.token_hash = ? AND u.is_active = 1`,
+        sha256(token),
+      );
+    // Unknown token: it may have been created on another server instance since the last sync.
+    const user = find() ?? (syncNow() ? find() : undefined);
     if (user && new Date(user.expires_at).getTime() > Date.now()) {
       req.user = { id: user.id, username: user.username, display_name: user.display_name, role: user.role, team: user.team };
     }
@@ -79,6 +82,11 @@ export function requireRole(...roles: Role[]) {
 export function currentUser(req: Request): SessionUser {
   if (!req.user) throw new HttpError(401, 'Please sign in.');
   return req.user;
+}
+
+/** Sign the user out of every session except the one making this request (after a password change). */
+export function destroyOtherSessions(userId: string, req: Request): void {
+  run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', userId, sha256(bearer(req) ?? ''));
 }
 
 /** Sign the user out everywhere (used when an account is deactivated). */
