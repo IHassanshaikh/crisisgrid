@@ -14,7 +14,7 @@
     "embed": "node scripts/embed-assets.mjs"
   },
   "engines": {
-    "node": ">=22.5"
+    "node": "24.x"
   },
   "dependencies": {
     "cors": "^2.8.5",
