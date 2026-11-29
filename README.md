@@ -9,7 +9,7 @@
 **AI does the analysis. People make the call.**<br/>
 Drill-based response planning for district control rooms in **Pakistan** and **India**, with live air quality, team tasks, chat and an AI email agent.
 
-Live demo : https://crisisgrid-rust.vercel.app/login
+Live demo : https://crisisgrid-agents.vercel.app/login
 
 <br/>
 
