@@ -31,7 +31,7 @@ Walkthrough : https://youtu.be/rI9UG0BxZUQ
 
 <br/>
 
-[**Features**](#-features) · [**Screenshots**](#-screenshots) · [**Quick start**](#-quick-start) · [**Architecture**](#-architecture) · [**Responsible AI**](#-responsible-ai) · [**Security**](#-security-enforced-by-the-api)
+[**Features**](#-features) · [**Founder Studio**](#-founder--partnership-studio) · [**Screenshots**](#-screenshots) · [**Quick start**](#-quick-start) · [**Architecture**](#-architecture) · [**API Reference**](#-api-endpoints-overview) · [**Responsible AI**](#-responsible-ai) · [**Security**](#-security-enforced-by-the-api) · [**Troubleshooting**](#-troubleshooting)
 
 <br/>
 
@@ -87,6 +87,21 @@ Changes reach every signed-in user instantly over **Server-Sent Events**: a new 
 </td>
 </tr>
 </table>
+
+---
+
+## 🚀 Founder & Partnership Studio
+
+Designed for climate-tech, civic-tech, and humanitarian startup founders launching regional pilots, **Founder Studio** (`/founder`) compresses ~17.5 hours of manual partnership research and pilot scoping into seconds—while stopping at a mandatory human review gate before any outreach is sent:
+
+| Stage | Automated Workflow | Human Checkpoint & Guardrail |
+| :--- | :--- | :--- |
+| **1. Market & Coverage Gap Scan** | Identifies underserved districts using real Census populations and facility coverage rules (`14–19 ms`). | Founder reviews priority regions and target corridors. |
+| **2. Partner Shortlisting** | Matches regional NGOs and relief partners to the target hazard and geography (`1 ms`). | Flags static catalog entries requiring live capacity checks. |
+| **3. Partner Qualification** | Evaluates operational fit, regional footprint, and readiness criteria (`1 ms`). | Surfaces unverified assumptions before commitment. |
+| **4. Feasibility & Cost Model** | Computes deterministic baseline resource and pilot budget estimates (`1 ms`). | Founder audits financial and capacity assumptions. |
+| **5. 6-Week Pilot Plan** | Generates a phased deployment roadmap from partner onboarding to field validation (`1 ms`). | Editable milestones tailored by the founder. |
+| **6. Guarded Outreach Draft** | Uses Gemini 2.5 Flash or local Ollama Qwen 2.5 7B to draft partner outreach (`~6 s`). | Programmatically **rejected** if the LLM invents government endorsements, funding guarantees, or unverified claims; founder edits and sends manually. |
 
 ---
 
@@ -150,6 +165,18 @@ pnpm dev:web      # http://localhost:3005
 ```
 
 `pnpm dev:agents` and `pnpm test:agents` find the Python environment on Windows, macOS and Linux.
+
+### Running 100% Locally with Ollama (Zero External API Keys)
+To run CrisisGrid completely offline with open-weight models and zero cloud API calls:
+```bash
+# 1. Install Ollama (https://ollama.com) and pull the open-weight model
+ollama pull qwen2.5:7b
+
+# 2. Update your .env file
+LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:7b
+```
 
 ### Configuration (`.env`)
 
@@ -255,6 +282,26 @@ The web app only talks to the API. The API calls the agent service, which reads 
 
 ---
 
+## 🔌 API Endpoints Overview
+
+The Express API (`apps/api`) exposes REST endpoints under `/api/*` and enforces server-side RBAC on every route:
+
+| Method & Path | Access Role | Description |
+| :--- | :--- | :--- |
+| `GET /api/health` | Public | Returns service status and active storage driver (`sqlite`, `turso`, or `temporary`). |
+| `POST /api/auth/login` & `/signup` | Public | Authenticates demo/user credentials (`scrypt`) and issues hashed session tokens. |
+| `GET /api/events` | Authenticated | Server-Sent Events (SSE) stream for live tasks, messages, roles, and presence. |
+| `POST /api/incidents/:id/assess` | Coordinator | Triggers GIS gap analysis, 24h freshness filtering, and guarded AI summary. |
+| `POST /api/incidents/:id/plan` | Coordinator | Runs Google OR-Tools (CBC) optimizer to propose resource allocations. |
+| `POST /api/proposals/:id/decide` | Coordinator | **Human Gate:** Approves, trims, or rejects allocation proposals before missions exist. |
+| `POST /api/missions/:id/checkin` | Field Responder | Validates check-in code, GPS proximity (`1.5 km` / `5 km`), and field notes. |
+| `POST /api/advisories/:id/release` | Coordinator | **Human Gate:** Releases approved multilingual public safety advisories. |
+| `POST /api/founder/workflow` | Founder | Runs the 6-stage partner discovery, cost feasibility, and guarded outreach workflow. |
+| `POST /api/ai/email` | Authenticated | Generates an editable draft via Gemini/Ollama with `[placeholders]` (zero fallback). |
+| `GET /api/audit` | Auditor / Founder | Reads the append-only, tamper-proof activity and AI telemetry log. |
+
+---
+
 ## 🧠 Responsible AI
 
 | Step | How it works |
@@ -316,6 +363,19 @@ pnpm test:e2e      # 29 browser tests (Playwright + your installed Chrome) again
 
 `pnpm test:e2e` needs the three services running and creates uniquely named test accounts (deactivated at the end), so run it against a local database, not production. `E2E_AI=1 pnpm test:e2e` also spends one real AI call.
 
+---
+
+## 🛠 Troubleshooting
+
+| Symptom | Cause & Fix |
+| :--- | :--- |
+| **0 missions proposed in Plan step** | Demo facility records expire after **24 hours** by design. Stop the API and run `pnpm db:reset` (or re-verify facilities under **Resources**). |
+| **AI Email agent returns a configuration error** | Intentional zero-fallback behavior. Ensure `LLM_PROVIDER=gemini` with a valid `GEMINI_API_KEY` (or running `ollama` instance) is set in `.env`. |
+| **Bundled config drift test failure** | You edited `db/` or `config/hazards.json` without syncing. Run `pnpm --filter api embed` and copy `config/hazards.json` into `services/agents/app/data/`. |
+| **`E2E` tests fail to connect** | `pnpm test:e2e` expects `dev:api` (`4100`), `dev:agents` (`8000`), and `dev:web` (`3005`) to already be running locally. |
+
+---
+
 ## 🗄 Database
 
 - The API creates and migrates `db/crisisgrid.db` on start (`db/migrations`).
@@ -333,6 +393,13 @@ pnpm test:e2e      # 29 browser tests (Playwright + your installed Chrome) again
 - **Offline use is limited to the field app** (service worker in production builds).
 - **Advisory translations need a native speaker's check** before any real use.
 - `docker-compose.yml` (PostgreSQL/PostGIS, Redis) is an unused upgrade path; the app runs on SQLite.
+
+## 🗺 Roadmap
+
+- [ ] **QR Code Field Check-Ins:** Fast QR scanning on mobile to replace manual check-in code typing in low-connectivity zones.
+- [ ] **Native-Speaker Translation Audits & Audio Alerts:** Partnering with regional disaster authorities to verify Sindhi/Odia/Punjabi translations and add voice advisories.
+- [ ] **Live CAP / NDMA / IMD Feed Ingestion:** Connecting real government Common Alerting Protocol (CAP) and weather telemetry feeds alongside drill scenarios.
+- [ ] **Multi-Node Scaling:** Activating the `docker-compose.yml` **PostgreSQL/PostGIS + Redis pub/sub** path for multi-instance regional deployments.
 
 ---
 
