@@ -14,6 +14,8 @@ Live demo : https://crisisgrid-agents.vercel.app/login
 
 Walkthrough : https://youtu.be/rI9UG0BxZUQ
 
+YouTube : https://www.youtube.com/watch?v=lpFBApA7HnY
+
 <br/>
 
 ![Next.js](https://img.shields.io/badge/Next.js_15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
